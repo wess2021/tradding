@@ -1,0 +1,91 @@
+# Project tasks
+
+## Foundation
+- [x] Create Python FastAPI project structure and setup instructions.
+- [x] Add local registration/login with bcrypt password hashing and signed bearer tokens.
+- [x] Add dedicated home, login, registration, and dashboard routes.
+- [x] Seed a configurable development demo login on first startup.
+- [x] Make demo mode the default for every user.
+- [x] Add persistent users, exchange credentials, bot configuration, and trade records.
+- [x] Encrypt saved exchange API credentials.
+- [x] Configure the app to use the local MySQL database `tradding` by default (`root`, blank password, port 3306).
+- [x] Seed the static local demo login and document its credentials.
+
+## Dashboard and strategy
+- [x] Add dashboard with market/pair/timeframe configuration and demo/live mode.
+- [x] Add Supertrend indicator and RSI/EMA confirmation calculations.
+- [x] Add signal-triggered first position and alternating buy/sell exits; Start only arms the robot.
+- [x] Persist completed trades and expose performance summary and chart candles/signals.
+- [x] Search Binance/OKX spot pairs and select a searched crypto for the dashboard chart and strategy.
+- [x] Render candlesticks, Supertrend, and actionable B/S signal circles for the selected pair/timeframe.
+- [x] Show exchange balance and persist trade history across selected markets.
+- [x] Require verified exchange credentials before explicitly selecting Pro mode and separately confirming a live bot start.
+- [x] Expand the dashboard to use the full browser width.
+- [x] Add chart zoom-in, zoom-out, and reset controls.
+- [x] Make Start wait for the selected first confirmed Supertrend reversal; do not place an order on Start itself.
+- [x] Make confirmed signals occur on completed-candle Supertrend direction flips, with RSI/EMA confirmation.
+- [x] Use the same completed-candle B/S circle event as the sole trigger for demo and Pro orders; ignore signals already active when Start is pressed.
+- [x] Add a cursor tooltip with candle time, OHLC values, Supertrend, RSI, and signal side.
+- [x] Label chart date/time and quote-price axes, and draw linked crosshair guides with date and price readouts.
+- [x] Show the live cursor price and let users click a candle to pin its price details.
+- [x] Refresh the chart title, market data, and signals when the selected pair or timeframe changes.
+- [x] Save the selected pair, timeframe, exchange, and order amount before starting, so the bot runs the configuration shown on the dashboard.
+- [x] Add a Demo/Pro selector and require verified matching exchange credentials before enabling Pro mode.
+- [x] Block exchange credential use and Pro mode when the app still has the known development JWT secret or an invalid encryption key.
+- [x] Check available funds before arming the first demo or Pro order.
+- [x] Keep demo balance, risk caps, P&L, and performance reports in one consistent USDT quote currency.
+- [x] Explain that stopping the robot leaves an open exchange position open, and require confirmation before stopping in that state.
+- [x] Render trade-history cells and exchange pair suggestions using safe text nodes; escape pair text embedded in the SVG chart.
+- [x] Give each demo user a persistent $100 starting balance and apply realized P&L when positions close.
+- [x] Mark old trade rows as entry/exit/legacy and repair the previous quote-size P&L formula.
+- [x] Apply configured estimated entry/exit fees to demo wallet and exit P&L.
+- [x] Add Binance and OKX adapter through ccxt for balance and order operations.
+
+## Safety and follow-up
+- [x] Prevent the chart and exchange-balance card from stretching to the full height of the strategy settings column.
+- [x] Add a stopped-only Local Demo position close action that records net P&L; offer to close/settle a virtual position before switching modes.
+- [x] Add a persistent light/dark appearance toggle, keeping dark as the default and adapting chart labels and dashboard panels to the selected theme.
+- [x] Require explicit live-mode opt-in and API key validation before live actions.
+- [x] Keep trading disabled until the user starts the bot with an explicit first side and amount.
+- [x] Add automated unit/API tests and exchange mock coverage.
+- [x] Add background worker supervision, bounded retry backoff, per-bot row locking, and visible errors.
+- [x] Enforce exchange amount precision and market amount/cost minimums before live orders.
+- [x] Show entry/exit events, fees, and realized P&L on exit rows in the trade history.
+- [x] Rate-limit auth routes, add console password recovery, and document production deployment. Browser sessions use SameSite cookies; multi-process rate limits need shared storage.
+- [x] Add Binance Testnet / OKX demo API credential mode.
+- [x] Route Binance Exchange Sandbox market data, market search, startup checks, and backtests to the Spot Testnet host; reject sandbox adapters that do not resolve public/private Spot APIs to testnet.binance.vision/api/v3.
+- [x] Synchronize Binance server time before signed balance calls, enable CCXT timestamp adjustment, and disable unused `/sapi` currency metadata calls.
+- [x] Select Binance Spot Testnet automatically when its setup link is opened and explain invalid testnet keys sent to production.
+- [x] Add configurable per-trade exposure limits, daily realized-loss limits, max consecutive losses, max daily entries, and an emergency stop/unlock.
+- [x] Replace browser localStorage bearer-token storage with revocable HttpOnly SameSite cookies and add restrictive CSP/security headers.
+- [x] Add a production profile that disables the seeded demo account and never serves its credentials.
+- [x] Add a historical backtest using next-candle-open fills, estimated fees/slippage, max drawdown, and win/loss metrics.
+- [x] Persist exchange client-order IDs before submission, fail closed on uncertain outcomes, block restart, and reconcile terminal fills/cancellations without duplicating the signal order.
+- [x] Reconcile actual fill quantity, average price, quote fees, and partial fills into the stored position and trade history.
+- [x] Add persistent in-app alerts for bot stops, risk stops, order failures, fills, and manual order reconciliation.
+- [x] Make Local Demo, Exchange Sandbox, and Live Production separate dashboard modes with server-side credential environment checks.
+- [x] Fail closed if CCXT cannot switch an exchange adapter to sandbox endpoints; verify Binance and OKX sandbox client configuration locally.
+- [x] Save exchange, environment, pair, timeframe, base fill quantity, and quote size with every order; add an accessible order-details modal.
+- [x] Replace browser alerts for action results with accessible success/error toast notifications.
+- [x] Move mode selection into the dashboard header with clear Local Demo, Exchange Sandbox, and Live Production descriptions.
+- [x] Replace chart zoom and modal close text controls with accessible icon buttons.
+- [x] Move alerts to a top-right notification popover and compact the exchange balance panel.
+- [x] Add an unread notification badge and paginated access to older notifications from the dashboard popover.
+- [x] Retry transient market-data network failures with bounded exponential backoff and restore notifications without stopping the bot before an order is submitted.
+- [x] Persist the last processed candle, skip stale signals after market-data gaps, and pause an open position for user review instead of executing a delayed order.
+- [x] Keep the strategy running when only a confirmed signal is late but no candle is missing; skip that stale signal without falsely reporting a market gap.
+- [x] Keep the Start action independent from exchange credential connection, force-refresh its browser script, and cover resuming an existing local demo position.
+- [x] Allow credential verification for the current exchange while a stopped Local Demo position is open; continue blocking exchange changes and live-position credential changes.
+- [x] Track same-side signal markers while a position is open so the next opposing marker can close the position after the bot resumes; explain that first-side selection only applies when flat.
+- [x] Store millisecond candle checkpoints in a 64-bit database column and repair MySQL 32-bit overflow values that caused repeated false market-gap pauses.
+- [x] Detect automatic bot stop transitions in the dashboard and show the stored stop reason as an error toast.
+- [x] Replace legacy unknown timeframe labels with an explicit not-recorded message; keep timeframe on new trade records.
+- [x] Document Windows sleep behavior and always-on hosting options for continuous trading.
+- [x] Request Windows to stay awake only while a strategy is running; include missing-candle count and the correct demo/live position type in market-gap alerts.
+- [x] Document the Binance and OKX endpoints and app calls for sandbox and production in dedicated Markdown files.
+- [x] Keep realized P&L, trade counts, and risk limits scoped to the selected trading environment.
+- [} Using user-created credentials, verify authenticated balance reads, sandbox order fills, fees, partial fills, client-ID reconciliation, and stop behavior on both Binance Testnet and OKX Demo before enabling unattended live trading. This requires API credentials and exchange account access; never paste secrets into chat.
+- [} Add a persistent worker heartbeat and operator alert for long service interruptions so users can distinguish an armed bot from a worker that is no longer polling.
+- [x] Show estimated open-position P&L using current market price and configured fees, clearly separate from realized P&L.
+- [} Add out-of-sample or walk-forward backtest reporting and compare results with a simple buy-and-hold baseline; present results as historical evidence, not a profit promise.
+- [} Verify demo and live balance/equity presentation against exchange-reported balances and open spot holdings before describing it as total account equity.
