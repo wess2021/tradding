@@ -100,7 +100,7 @@ class OrderAttempt(Base):
     environment: Mapped[str] = mapped_column(String(16), default="unknown")
     symbol: Mapped[str] = mapped_column(String(30))
     timeframe: Mapped[str] = mapped_column(String(8))
-    signal_time: Mapped[int] = mapped_column(Integer)
+    signal_time: Mapped[int] = mapped_column(BigInteger)
     action: Mapped[str] = mapped_column(String(8))
     side: Mapped[str] = mapped_column(String(5))
     client_order_id: Mapped[str] = mapped_column(String(32), unique=True)

@@ -27,7 +27,7 @@ For continuous operation, see [Running the bot continuously](docs/RUNNING_CONTIN
 
 ## Recovery and deployment
 
-- For a detailed Ubuntu EC2 deployment walkthrough, see [AWS deployment](docs/AWS_DEPLOYMENT.md).
+- For a detailed Ubuntu EC2 deployment walkthrough, see [AWS deployment](docs/AWS_DEPLOYMENT.md). For Render/PostgreSQL configuration, set the service's `DATABASE_URL` to the Render Postgres internal URL; the app supports PostgreSQL through psycopg 3.
 - Reset a local account password from the server console with `python -m app.reset_password user@example.com`.
 - Login and registration are limited to 5 attempts per minute per IP. The limiter is in-memory; multi-instance deployments need shared rate-limit storage.
 - Browser authentication uses an HttpOnly, SameSite=Strict, revocable session cookie; bearer tokens are not stored in localStorage. Security headers include a restrictive Content Security Policy and frame/content-type protections.

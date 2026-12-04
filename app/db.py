@@ -7,7 +7,15 @@ class Base(DeclarativeBase):
     pass
 
 
-engine = create_engine(settings.database_url, connect_args={"check_same_thread": False} if settings.database_url.startswith("sqlite") else {})
+database_url = settings.database_url
+# Render supplies PostgreSQL URLs using ``postgresql://`` (and some providers use
+# the legacy ``postgres://`` scheme). Use the psycopg 3 SQLAlchemy driver for both.
+if database_url.startswith("postgres://"):
+    database_url = database_url.replace("postgres://", "postgresql+psycopg://", 1)
+elif database_url.startswith("postgresql://"):
+    database_url = database_url.replace("postgresql://", "postgresql+psycopg://", 1)
+
+engine = create_engine(database_url, connect_args={"check_same_thread": False} if database_url.startswith("sqlite") else {})
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 
@@ -19,6 +27,7 @@ def ensure_bot_wallet_columns() -> None:
             _ensure_user_session_column()
         return
     existing = {column["name"] for column in inspector.get_columns("bots")}
+    boolean_default = "FALSE" if engine.dialect.name == "postgresql" else "0"
     additions = {
         "requested_side": "VARCHAR(5) NULL",
         "demo_balance": "FLOAT NOT NULL DEFAULT 100",
@@ -31,7 +40,7 @@ def ensure_bot_wallet_columns() -> None:
         "daily_loss_limit": "FLOAT NOT NULL DEFAULT 25",
         "max_consecutive_losses": "INTEGER NOT NULL DEFAULT 3",
         "max_daily_entries": "INTEGER NOT NULL DEFAULT 20",
-        "emergency_stopped": "BOOLEAN NOT NULL DEFAULT 0",
+        "emergency_stopped": f"BOOLEAN NOT NULL DEFAULT {boolean_default}",
         "last_market_candle_time": "BIGINT NULL",
     }
     had_balance = "demo_balance" in existing
@@ -42,9 +51,9 @@ def ensure_bot_wallet_columns() -> None:
         if not had_balance and inspector.has_table("trades"):
             connection.execute(text("""
                 UPDATE bots SET demo_balance = 100 + COALESCE(
-                    (SELECT SUM(t.pnl) FROM trades t WHERE t.user_id = bots.user_id AND t.demo = 1), 0
+                    (SELECT SUM(t.pnl) FROM trades t WHERE t.user_id = bots.user_id AND t.demo = :demo_true), 0
                 )
-            """))
+            """), {"demo_true": True})
         if "last_market_candle_time" in existing:
             checkpoint_column = next(column for column in inspector.get_columns("bots") if column["name"] == "last_market_candle_time")
             if engine.dialect.name in {"mysql", "mariadb"} and not isinstance(checkpoint_column["type"], BigInteger):
@@ -63,7 +72,7 @@ def ensure_bot_wallet_columns() -> None:
                 connection.execute(text("ALTER TABLE trades ADD COLUMN timeframe VARCHAR(8) NOT NULL DEFAULT 'unknown'"))
             if "environment" not in trade_columns:
                 connection.execute(text("ALTER TABLE trades ADD COLUMN environment VARCHAR(16) NOT NULL DEFAULT 'unknown'"))
-                connection.execute(text("UPDATE trades SET environment = CASE WHEN demo = 1 THEN 'local_demo' ELSE 'unknown' END"))
+                connection.execute(text("UPDATE trades SET environment = CASE WHEN demo = :demo_true THEN 'local_demo' ELSE 'unknown' END"), {"demo_true": True})
             if "base_quantity" not in trade_columns:
                 connection.execute(text("ALTER TABLE trades ADD COLUMN base_quantity FLOAT NULL"))
     credential_inspector = inspect(engine)
@@ -71,16 +80,24 @@ def ensure_bot_wallet_columns() -> None:
         credential_columns = {column["name"] for column in credential_inspector.get_columns("exchange_credentials")}
         if "sandbox" not in credential_columns:
             with engine.begin() as connection:
-                connection.execute(text("ALTER TABLE exchange_credentials ADD COLUMN sandbox BOOLEAN NOT NULL DEFAULT 0"))
+                connection.execute(text(f"ALTER TABLE exchange_credentials ADD COLUMN sandbox BOOLEAN NOT NULL DEFAULT {boolean_default}"))
     attempt_inspector = inspect(engine)
     if attempt_inspector.has_table("order_attempts"):
-        attempt_columns = {column["name"] for column in attempt_inspector.get_columns("order_attempts")}
+        attempt_details = attempt_inspector.get_columns("order_attempts")
+        attempt_columns = {column["name"] for column in attempt_details}
         if {"exchange", "environment"} - attempt_columns:
             with engine.begin() as connection:
                 if "exchange" not in attempt_columns:
                     connection.execute(text("ALTER TABLE order_attempts ADD COLUMN exchange VARCHAR(20) NOT NULL DEFAULT 'binance'"))
                 if "environment" not in attempt_columns:
                     connection.execute(text("ALTER TABLE order_attempts ADD COLUMN environment VARCHAR(16) NOT NULL DEFAULT 'unknown'"))
+        signal_time_column = next((column for column in attempt_details if column["name"] == "signal_time"), None)
+        if signal_time_column and not isinstance(signal_time_column["type"], BigInteger):
+            with engine.begin() as connection:
+                if engine.dialect.name in {"mysql", "mariadb"}:
+                    connection.execute(text("ALTER TABLE order_attempts MODIFY COLUMN signal_time BIGINT NOT NULL"))
+                elif engine.dialect.name == "postgresql":
+                    connection.execute(text("ALTER TABLE order_attempts ALTER COLUMN signal_time TYPE BIGINT"))
 
 
 def _ensure_user_session_column() -> None:
@@ -138,8 +155,8 @@ def migrate_legacy_trades() -> None:
             if needs_migration:
                 connection.execute(text("""
                     UPDATE bots SET demo_balance = demo_initial_balance + COALESCE(
-                        (SELECT SUM(t.pnl) FROM trades t WHERE t.user_id=bots.user_id AND t.demo=1 AND t.event_type='exit'), 0
+                        (SELECT SUM(t.pnl) FROM trades t WHERE t.user_id=bots.user_id AND t.demo=:demo_true AND t.event_type='exit'), 0
                     ) - COALESCE(position_entry_fee, 0)
-                """))
+                """), {"demo_true": True})
                 # Force the operator to explicitly resume bots after switching from legacy order logic.
                 connection.execute(text("UPDATE bots SET running=0, position_side=NULL, position_entry=NULL, position_quantity=NULL, requested_side=NULL, position_entry_fee=0"))
