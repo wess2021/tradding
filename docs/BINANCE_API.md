@@ -23,6 +23,8 @@ The client order ID is sent as Binance's `newClientOrderId`; reconciliation look
 3. Select **Exchange Sandbox**. Chart candles, ticker, symbol search, bot start checks, backtests, balance reads, and orders then use the Spot Testnet environment. Starting the strategy still waits for a new confirmed buy/sell signal before placing its first order.
 4. Use the exchange sandbox balance and order history to confirm test fills. Binance Testnet funds are virtual, cannot be transferred, and the test environment may be reset periodically. Remote testnet order history may therefore reset while this app's local records remain.
 
+If Binance responds with HTTP 451 and says service is unavailable from a restricted location under its eligibility rules, the request was rejected based on the network location of the machine running this app. This can affect both testnet and production market-data endpoints, and happens before API-key validation; changing keys will not resolve it. The app must not switch to production URLs as a workaround. Use OKX Demo Trading if it is available to your account and region, or contact Binance to confirm access eligibility.
+
 Spot Testnet REST base is `https://testnet.binance.vision/api`; the CCXT Spot API URLs are `/api/v3`. The app does not use `/sapi` on Testnet.
 
 ## Production

@@ -5,6 +5,22 @@ from urllib.parse import urlparse
 ALLOWED = {"binance", "okx"}
 
 
+def location_restriction_message(name: str, exc: Exception) -> str | None:
+    """Explain Binance's HTTP 451 policy response without suggesting a bypass."""
+    if name != "binance":
+        return None
+    status = getattr(exc, "http_status_code", None)
+    detail = str(exc).lower()
+    if status == 451 or ("451" in detail and ("restricted location" in detail or "eligibility" in detail)):
+        return (
+            "Binance refused this server's network location (HTTP 451 eligibility restriction). "
+            "This is not an API-key error. Binance market data and trading APIs are unavailable "
+            "from this server's current network location. Use OKX Demo Trading if it is available "
+            "to you, or contact Binance to confirm supported access. No order was placed by this request."
+        )
+    return None
+
+
 def client(name: str, key: str | None = None, secret: str | None = None, password: str | None = None, sandbox: bool = False):
     if name not in ALLOWED:
         raise HTTPException(400, "Exchange must be binance or okx")

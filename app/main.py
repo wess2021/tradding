@@ -213,6 +213,14 @@ async def trading_loop():
                             try:
                                 candles = await asyncio.to_thread(ex.fetch_ohlcv, bot.symbol, bot.timeframe, None, 100)
                             except ccxt.NetworkError as exc:
+                                location_error = exchange.location_restriction_message(bot.exchange, exc)
+                                if location_error:
+                                    _market_fetch_failures.pop(bot.id, None)
+                                    bot.running, bot.live_enabled = False, False
+                                    bot.last_error = location_error
+                                    add_notification(db, bot.user_id, "market", location_error)
+                                    logger.warning("Stopped bot %s because the exchange restricted this server location", bot.id)
+                                    continue
                                 failures = (retry[0] if retry else 0) + 1
                                 delay = min(20 * (2 ** min(failures - 1, 4)), 300)
                                 _market_fetch_failures[bot.id] = (failures, time.monotonic() + delay)
@@ -719,6 +727,9 @@ async def connect(body: ConnectBody, user: User = Depends(current_user), db: Ses
         await asyncio.to_thread(exchange.synchronize_clock, ex)
         await asyncio.to_thread(ex.fetch_balance)
     except Exception as exc:
+        location_error = exchange.location_restriction_message(body.exchange, exc)
+        if location_error:
+            raise HTTPException(400, f"Exchange connection failed: {location_error}")
         if body.exchange == "binance" and "-2008" in str(exc):
             if body.sandbox:
                 detail = "Binance Spot Testnet rejected this API key. Confirm it was created in the Spot Testnet portal and copy the matching secret."
@@ -751,6 +762,9 @@ async def balance(user: User = Depends(current_user), db: Session = Depends(db_s
         await asyncio.to_thread(exchange.synchronize_clock, ex)
         response = await asyncio.to_thread(ex.fetch_balance)
     except Exception as exc:
+        location_error = exchange.location_restriction_message(credential.exchange, exc)
+        if location_error:
+            raise HTTPException(502, f"Could not read exchange balance: {location_error}")
         raise HTTPException(502, f"Could not read exchange balance: {str(exc)[:160]}")
     balances = {asset: values.get("free", 0) for asset, values in response.items()
                 if isinstance(values, dict) and float(values.get("free") or 0) > 0 and asset not in {"info", "free", "used", "total"}}
@@ -970,6 +984,9 @@ async def market(user: User = Depends(current_user), db: Session = Depends(db_se
         ex = make_market_data_client(db, bot)
         candles = await asyncio.to_thread(ex.fetch_ohlcv, bot.symbol, bot.timeframe, None, 150)
     except Exception as exc:
+        location_error = exchange.location_restriction_message(bot.exchange, exc)
+        if location_error:
+            raise HTTPException(502, f"Market data unavailable: {location_error}")
         raise HTTPException(502, f"Market data unavailable: {str(exc)[:160]}")
     rows = enrich(candles)
     try:
@@ -998,6 +1015,9 @@ async def backtest(body: BacktestBody, user: User = Depends(current_user), db: S
     except ValueError as exc:
         raise HTTPException(400, str(exc))
     except Exception as exc:
+        location_error = exchange.location_restriction_message(bot.exchange, exc)
+        if location_error:
+            raise HTTPException(502, f"Backtest data unavailable: {location_error}")
         raise HTTPException(502, f"Backtest data unavailable: {str(exc)[:160]}")
     return {"symbol": bot.symbol, "timeframe": bot.timeframe, "order_quote": bot.amount, **result}
 
@@ -1020,6 +1040,9 @@ async def search_markets(q: str = "", exchange_name: str = "binance", user: User
             markets = await asyncio.to_thread(ex.load_markets)
             _market_cache[cache_key] = (time.monotonic(), markets)
     except Exception as exc:
+        location_error = exchange.location_restriction_message(exchange_name, exc)
+        if location_error:
+            raise HTTPException(502, f"Could not search markets: {location_error}")
         raise HTTPException(502, f"Could not search markets: {str(exc)[:160]}")
     query = q.strip().upper().replace("-", "/")
     matched = [symbol for symbol, details in markets.items()
